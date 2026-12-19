@@ -35,19 +35,19 @@ OPTIONS = {
     "exclude": {"type": "list[str]", "default": [], "description": "本地过滤：命中任一即丢弃"},
     "min_score": {"type": "int", "default": 0, "description": "最低热度（赞 + 2×转推）"},
     "suffix": {"type": "str", "default": "-is:retweet", "description": "追加到查询末尾，空串关闭（默认去掉转推）"},
-    "backend": {"type": "str", "default": "auto", "description": "twscrape | twitterapi | auto"},
+    "backend": {"type": "str", "default": "auto", "description": "twscrape | twitterapi | blipbird | auto"},
 }
 
 DESCRIPTOR = Descriptor(
     name="x",
     title="X (Twitter)",
-    description="搜索 X 推文（twscrape 用自己的账号 cookie，或 twitterapi.io 付费 API），可抓 X 长文正文",
+    description="搜索 X 推文（twscrape 用自己的账号 cookie，或显式选择 Blipbird 付费 API），可抓 X 长文正文",
     capabilities=["search"],
     query_syntax=(
         'X 高级搜索语法原样透传："精确短语"、A OR B、-排除词、from:用户、to:用户、lang:zh|en|ja、'
         "min_faves:N、min_retweets:N、filter:links、-filter:replies、url:github.com、since:/until:（此时别传 since_hours）"
     ),
-    cost_hint="快：每页约 20 条 ≈ 1 次请求、数秒；twscrape 按 X 返回的限速头按账号/接口自动锁定等待（15 分钟窗口，具体次数以 X 为准）；twitterapi.io 免费档 1 次/5 秒；超限返回 rate_limited",
+    cost_hint="快：每页约 20 条 ≈ 1 次请求、数秒；twscrape 按 X 返回的限速头按账号/接口自动锁定等待（15 分钟窗口，具体次数以 X 为准）；Blipbird 按返回条数计费，长文另计；超限返回 rate_limited",
     options=OPTIONS,
 )
 
@@ -126,18 +126,22 @@ class XChannel(Channel):
         return d
 
     def status(self):
-        """可用 = 能选出一个后端：twscrape（已装 + 账号库存在）或 TWITTERAPI_IO_KEY 已设置。不发网络请求。"""
+        """可用 = 能选出一个后端：twscrape（已装 + 账号库存在）或所选付费后端密钥已设置。不发网络请求。"""
         import os
 
         from . import tws
         from .settings import env
+        from .api import READERS
 
         backend = (env("BACKEND") or "auto").lower()
-        has_tws, has_key = tws.available(), bool(os.environ.get("TWITTERAPI_IO_KEY"))
+        if backend in READERS:
+            key_name = READERS[backend][1]
+            if not os.environ.get(key_name, "").strip():
+                return False, f"auth_required: 缺少环境变量 {key_name}"
+            return True, ""
+        has_tws, has_key = tws.available(), bool(os.environ.get("TWITTERAPI_IO_KEY", "").strip())
         if backend == "twscrape" and not has_tws:
             return False, f"auth_required: twscrape 未安装或账号库不存在（{tws.db_path()}），需要人工运行 bin/eagle x login"
-        if backend == "twitterapi" and not has_key:
-            return False, "auth_required: 缺少环境变量 TWITTERAPI_IO_KEY"
         if backend == "auto" and not (has_tws or has_key):
             return False, f"auth_required: 没有 twscrape 账号库（{tws.db_path()}）也没有 TWITTERAPI_IO_KEY，需要人工运行 bin/eagle x login"
         return True, ""
