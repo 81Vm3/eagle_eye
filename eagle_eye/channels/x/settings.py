@@ -2,8 +2,8 @@
 
 | 名 | 默认 | 含义 |
 |---|---|---|
-| BACKEND | auto | twscrape / twitterapi / auto |
-| INTERVAL | 5.5 | twitterapi.io 请求间隔（秒；本项目客户端参数，免费档平台限速 0.2 QPS） |
+| BACKEND | auto | twscrape / twitterapi / blipbird / auto |
+| INTERVAL | 5.5 | 付费 API 的请求间隔（秒） |
 | TWS_DB | ~/.config/xsearch/twscrape.db（存在时沿用），否则 $EAGLE_HOME/x/twscrape.db | twscrape 账号库 |
 | TWS_INTERVAL | 2 | twscrape 请求间隔（秒；本项目客户端参数，不是 X 的限额） |
 | TWS_WAIT | 60 | 所有账号被锁定时最多等待（秒；本项目客户端参数，不是 X 的限额） |

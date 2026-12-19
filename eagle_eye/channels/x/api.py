@@ -1,4 +1,4 @@
-"""twitterapi.io 的最小客户端：带限速和重试的 GET。"""
+"""X 付费搜索的最小客户端：带限速和重试的 GET。"""
 
 import json
 import os
@@ -9,7 +9,10 @@ import urllib.request
 
 from .settings import env
 
-BASE = "https://api.twitterapi.io"
+READERS = {
+    "twitterapi": ("https://api.twitterapi.io", "TWITTERAPI_IO_KEY"),
+    "blipbird": ("https://api.blipbird.com", "BLIPBIRD_API_KEY"),
+}
 RETRYABLE = {429, 500, 502, 503, 504}
 
 
@@ -33,35 +36,37 @@ def http_code(status):
 
 
 class Client:
-    def __init__(self, api_key=None, interval=None, max_retries=3, timeout=60):
+    def __init__(self, api_key=None, interval=None, max_retries=3, timeout=60, *, backend="twitterapi"):
         if interval is None:
             interval = float(env("INTERVAL", "5.5"))
-        self.api_key = api_key or os.environ.get("TWITTERAPI_IO_KEY")
+        self.base, key_name = READERS[backend]
+        self.api_key = api_key or os.environ.get(key_name, "").strip()
         if not self.api_key:
-            raise XError("缺少环境变量 TWITTERAPI_IO_KEY", "auth_required")
+            raise XError(f"缺少环境变量 {key_name}", "auth_required")
         self.interval = interval
         self.max_retries = max_retries
         self.timeout = timeout
         self._last = 0.0
 
     def _throttle(self):
-        # 免费档（未充值的新账号）0.2 QPS = 1 次 / 5 秒，所有请求之间统一留间隔
+        # 搜索、翻页和长文请求共享同一个间隔。
         delay = self._last + self.interval - time.monotonic()
         if delay > 0:
             time.sleep(delay)
         self._last = time.monotonic()
 
     def get(self, path, **params):
-        url = f"{BASE}{path}?{urllib.parse.urlencode(params)}"
-        req = urllib.request.Request(
-            url,
-            headers={"x-api-key": self.api_key, "User-Agent": "eagle-eye/0.1"},
-        )
+        url = f"{self.base}{path}?{urllib.parse.urlencode(params)}"
+        req = urllib.request.Request(url, headers={"User-Agent": "eagle-eye/0.1"})
+        req.add_unredirected_header("x-api-key", self.api_key)
         for attempt in range(self.max_retries + 1):
             self._throttle()
             try:
                 with urllib.request.urlopen(req, timeout=self.timeout) as r:
-                    return json.load(r)
+                    data = json.load(r)
+                    if data.get("status") == "error":
+                        raise XError(f"{path} 请求失败", "unavailable")
+                    return data
             except urllib.error.HTTPError as e:
                 if e.code in RETRYABLE and attempt < self.max_retries:
                     time.sleep(self.interval * (attempt + 1))
@@ -87,7 +92,7 @@ class Client:
 
 
 def make_client(backend=None):
-    """按 EAGLE_X_BACKEND / XSEARCH_BACKEND（twscrape / twitterapi / auto）选后端。
+    """按 EAGLE_X_BACKEND / XSEARCH_BACKEND（twscrape / twitterapi / blipbird / auto）选后端。
 
     auto（默认）：装了 twscrape 且登记过账号就用 twscrape，否则用 twitterapi.io。
     """
@@ -98,6 +103,6 @@ def make_client(backend=None):
         backend = "twscrape" if tws.available() else "twitterapi"
     if backend == "twscrape":
         return tws.TwscrapeClient()
-    if backend == "twitterapi":
-        return Client()
-    raise XError(f"未知后端 {backend}（可选 twscrape / twitterapi / auto）", "bad_query")
+    if backend in READERS:
+        return Client(backend=backend)
+    raise XError(f"未知后端 {backend}（可选 twscrape / twitterapi / blipbird / auto）", "bad_query")

@@ -85,7 +85,9 @@ Windows 原生暂不支持（预留了 `.exe` 资产和 `%APPDATA%\eagle_eye`，
 
 - **X**：默认用 twscrape（你自己的 X 账号 cookie，建议小号）。账号库：已用过原 `x_resource_search` 的继续用 `~/.config/xsearch/twscrape.db`，
   不用重新登录；否则在 `$EAGLE_HOME/x/twscrape.db`。`XSEARCH_*` 环境变量继续有效，也可用 `EAGLE_X_*`。
-  也可以改用付费的 twitterapi.io：`export TWITTERAPI_IO_KEY=...`。
+  原付费后端 twitterapi.io 已停服。要改用 Blipbird，请单独设置 `BLIPBIRD_API_KEY`，
+  再设置 `EAGLE_X_BACKEND=blipbird` 或运行 `eagle x --backend blipbird search "关键词"`。仅配置新密钥不会开启付费调用。
+  搜索按每页返回的条数计费，本地过滤不会减少费用，抓取长文另计。
 - **小红书**：配置在 `$EAGLE_HOME/xhs/config.yaml`（`eagle setup` 生成）。默认 `browser.headless: true`：搜索时用专用 profile
   （`xhs/data/chrome-profile`）在后台启动无头 Chrome，用完关闭，不弹窗口；`eagle xhs login` 用同一个 profile 打开有界面窗口扫码。
   无头 Chrome 仍可能被平台识别（未实测），介意的话设 `headless: false`，改为接管 `eagle xhs browser` 启动的有界面 Chrome。
@@ -174,11 +176,11 @@ eagle skill install [--target DIR] [--copy]
 
 | 渠道 | 速度 | 限额 |
 |---|---|---|
-| X | 几秒一页（约 20 条） | twscrape：按 X 返回的限速头（`x-rate-limit-remaining/reset`）自动锁定并等待，按账号、按接口计，15 分钟窗口重置；具体次数以 X 实际返回为准（社区经验约每 15 分钟几十次，未经实测）。twitterapi.io：免费档 0.2 QPS（1 次 / 5 秒，未充值的新账号；充值/老客户更高） |
+| X | 几秒一页（约 20 条） | twscrape：按 X 返回的限速头（`x-rate-limit-remaining/reset`）自动锁定并等待，按账号、按接口计，15 分钟窗口重置；具体次数以 X 实际返回为准（社区经验约每 15 分钟几十次，未经实测）。付费 API 默认请求间隔 5.5 秒 |
 | 小红书 | 快速模式（直达搜索结果页、详情页默认 3 个标签并行读取）：估计 `detail=0` 约 5–10 秒、`detail=3` 约 10–20 秒（不含 Chrome 冷启动） | 渠道不限搜索次数，但不模拟真人节奏，风控/封号风险更高（建议小号）；触发风控验证会熔断冷却（默认 6 小时，连续触发翻倍），期间返回 `cooldown` |
 | Reddit | 约 1–3 秒（Tavily/Arctic 的网络耗时；本地缓存命中不发请求） | Tavily 免费档约 1,000 信用/月，basic 搜索 1 信用/次，最多 20 条；Arctic Shift 免费但无 SLA；缓存默认 24 小时，命中不消耗额度 |
 
-`TWS_INTERVAL=2`（请求间隔秒）、`TWS_WAIT=60`（所有账号被锁时最多等待秒）、`INTERVAL=5.5`（twitterapi.io 请求间隔）是本项目客户端参数，不是平台限额（见 `eagle_eye/channels/x/settings.py`）。
+`TWS_INTERVAL=2`（请求间隔秒）、`TWS_WAIT=60`（所有账号被锁时最多等待秒）、`INTERVAL=5.5`（付费 API 请求间隔）是本项目客户端参数，不是平台限额（见 `eagle_eye/channels/x/settings.py`）。
 
 小红书的耗时是估计值，未经实测验证。可调参数（小红书 config.yaml）：`channel.detail_concurrency`（详情并发，默认 3）、`channel.max_scrolls`、
 `channel.timeout_seconds`（默认 120 秒）、`behavior.cooldown_hours`。

@@ -192,10 +192,10 @@ def cmd_extension(args):
 
 
 def build_parser():
-    p = argparse.ArgumentParser(prog="eagle x", description="搜索 X (Twitter)：twscrape（自己的账号 cookie）或 twitterapi.io")
+    p = argparse.ArgumentParser(prog="eagle x", description="搜索 X (Twitter)：twscrape（自己的账号 cookie）或付费 API")
     p.add_argument(
         "--backend",
-        choices=["auto", "twscrape", "twitterapi"],
+        choices=["auto", "twscrape", "twitterapi", "blipbird"],
         help="搜索后端，默认读 EAGLE_X_BACKEND / XSEARCH_BACKEND，再默认 auto（登记过账号就用 twscrape）",
     )
     sub = p.add_subparsers(dest="cmd", required=True)
